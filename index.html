@@ -1,0 +1,921 @@
+```html
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>এনআইডি ও জন্মনিবন্ধন তথ্য এক্সট্রাক্টর</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Font: Hind Siliguri for clean Bengali typography -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons for crisp UI icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        bengali: ['"Hind Siliguri"', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Hind Siliguri', sans-serif;
+        }
+        /* Smooth custom animations */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in {
+            animation: fadeIn 0.35s ease-out forwards;
+        }
+        .drag-active {
+            border-color: #0d9488 !important;
+            background-color: #f0fdfa !important;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+    <!-- Top Navigation / Header -->
+    <header class="bg-gradient-to-r from-emerald-700 via-teal-700 to-emerald-800 text-white shadow-md">
+        <div class="max-w-4xl mx-auto px-4 py-6 sm:py-8 text-center">
+            <div class="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-white/15 backdrop-blur-sm mb-3 shadow-inner">
+                <i data-lucide="scan-text" class="w-6 h-6 text-emerald-100"></i>
+            </div>
+            <h1 class="text-2xl sm:text-3xl font-bold tracking-tight">
+                এনআইডি ও জন্মনিবন্ধন তথ্য এক্সট্রাক্টর
+            </h1>
+            <p class="mt-2 text-emerald-100 text-sm sm:text-base max-w-2xl mx-auto leading-relaxed">
+                ছবি আপলোড বা ক্যামেরা দিয়ে তুলে মুহূর্তেই বাংলা ও ইংরেজি নাম, পিতা-মাতার নাম, জন্ম তারিখ (DD/MM/YYYY) এবং নাম্বারসমূহ আলাদাভাবে বা একসাথে কপি করুন।
+            </p>
+        </div>
+    </header>
+
+    <!-- Main Content Container -->
+    <main class="flex-grow max-w-4xl w-full mx-auto px-4 py-6 sm:py-8 space-y-6">
+
+        <!-- API Key Settings Bar (For Live / Public Deployment) -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5 text-sm text-slate-700">
+                <div class="p-2 bg-teal-50 text-teal-600 rounded-xl shrink-0">
+                    <i data-lucide="key-round" class="w-4 h-4"></i>
+                </div>
+                <div>
+                    <p class="font-semibold leading-tight">API Key সেটিংস <span class="text-xs font-normal text-slate-400">(পাবলিক/অন্য ডিভাইসের জন্য)</span></p>
+                    <p class="text-xs text-slate-500">লাইভ লিংকে ব্যবহার করলে <a href="https://aistudio.google.com/apikey" target="_blank" class="text-teal-600 underline hover:text-teal-700">এখান থেকে ফ্রি Key</a> নিয়ে এখানে বসান।</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2 w-full sm:w-auto">
+                <input type="password" id="userApiKeyInput" placeholder="AIzaSy..." class="flex-grow sm:w-52 px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20">
+                <button type="button" onclick="saveApiKey()" class="px-3.5 py-2 bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold rounded-xl transition shrink-0">
+                    সেভ করুন
+                </button>
+            </div>
+        </div>
+
+        <!-- Custom Alert / Notification Banner (Hidden by default) -->
+        <div id="alertBox" class="hidden rounded-xl p-4 border text-sm font-medium flex items-start gap-3 animate-fade-in" role="alert">
+            <i id="alertIcon" data-lucide="alert-circle" class="w-5 h-5 shrink-0 mt-0.5"></i>
+            <div class="flex-grow" id="alertMessage"></div>
+            <button onclick="hideAlert()" class="opacity-70 hover:opacity-100 p-1 rounded-lg transition">
+                <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+        </div>
+
+        <!-- Upload Section -->
+        <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="text-lg font-semibold text-slate-800 flex items-center gap-2">
+                    <i data-lucide="upload-cloud" class="w-5 h-5 text-teal-600"></i>
+                    ডকুমেন্টের ছবি আপলোড করুন
+                </h2>
+                <span class="text-xs font-medium text-teal-700 bg-teal-50 px-2.5 py-1 rounded-full border border-teal-100">
+                    JPG, PNG, WebP
+                </span>
+            </div>
+            <p class="text-sm text-slate-500 mb-5">
+                আপনি শুধুমাত্র এনআইডি কার্ড, শুধুমাত্র জন্মনিবন্ধন সনদ, অথবা একসাথে দুটির ছবিই আপলোড করতে পারবেন।
+            </p>
+
+            <!-- Dual Upload Grid -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
+                
+                <!-- Card 1: NID Upload -->
+                <div class="flex flex-col">
+                    <label class="text-sm font-semibold text-slate-700 mb-2 flex items-center gap-1.5">
+                        <i data-lucide="credit-card" class="w-4 h-4 text-emerald-600"></i>
+                        জাতীয় পরিচয়পত্র (NID)
+                    </label>
+                    <div id="nidDropzone" class="relative flex-grow min-h-[200px] border-2 border-dashed border-slate-300 rounded-2xl bg-slate-50/70 hover:bg-emerald-50/40 hover:border-teal-400 transition-all flex flex-col items-center justify-center p-4 text-center cursor-pointer overflow-hidden group">
+                        <!-- Empty State -->
+                        <div id="nidEmptyState" class="space-y-3">
+                            <div class="w-12 h-12 rounded-full bg-white shadow-sm border border-slate-200 flex items-center justify-center mx-auto text-teal-600 group-hover:scale-105 transition">
+                                <i data-lucide="image-plus" class="w-6 h-6"></i>
+                            </div>
+                            <div>
+                                <p class="text-sm font-medium text-slate-700">ছবি এখানে ছেড়ে দিন অথবা ক্লিক করুন</p>
+                                <p class="text-xs text-slate-400 mt-0.5">এনআইডি কার্ডের সামনের পাশ</p>
+                            </div>
+                            <div class="flex flex-wrap items-center justify-center gap-2 pt-1">
+                                <button type="button" onclick="triggerInput('nidFileInput')" class="px-3 py-1.5 bg-white border border-slate-300 hover:border-teal-500 text-slate-700 text-xs font-medium rounded-lg shadow-sm transition flex items-center gap-1.5">
+                                    <i data-lucide="folder-open" class="w-3.5 h-3.5"></i> ফাইল বেছে নিন
+                                </button>
+                                <button type="button" onclick="triggerInput('nidCameraInput')" class="px-3 py-1.5 bg-teal-50 border border-teal-200 hover:bg-teal-100 text-teal-700 text-xs font-medium rounded-lg transition flex items-center gap-1.5">
+                                    <i data-lucide="camera" class="w-3.5 h-3.5"></i> ক্যামেরা
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Preview State -->
+                        <div id="nidPreviewState" class="hidden w-full h-full flex flex-col items-center justify-center relative">
+                            <img id="nidPreviewImg" src="" alt="NID Preview" class="max-h-44 w-auto rounded-xl object-contain shadow-sm border border-slate-200 bg-white">
+                            <div class="mt-3 flex items-center gap-2">
+                                <button type="button" onclick="triggerInput('nidFileInput')" class="px-3 py-1 bg-white border border-slate-300 hover:border-teal-500 text-slate-700 text-xs font-medium rounded-lg shadow-sm transition flex items-center gap-1">
+                                    <i data-lucide="refresh-cw" class="w-3 h-3"></i> পরিবর্তন
+                                </button>
+                                <button type="button" onclick="removeImage('nid')" class="px-3 py-1 bg-rose-50 border border-rose-200 hover:bg-rose-100 text-rose-700 text-xs font-medium rounded-lg transition flex items-center gap-1">
+                                    <i data-lucide="trash-2" class="w-3 h-3"></i> মুছুন
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Hidden Inputs -->
+                        <input type="file" id="nidFileInput" accept="image/jpeg,image/png,image/webp" class="hidden" onchange="handleFileSelect(event, 'nid')">
+                        <input type="file" id="nidCameraInput" accept="image/*" capture="environment" class="hidden" onchange="handleFileSelect(event, 'nid')">
+                    </div>
+                </div>
+
+                <!-- Card 2: Birth Certificate Upload -->
+                <div class="flex flex-col">
+                    <label class="text-sm font-semibold text-slate-700 mb-2 flex items-center gap-1.5">
+                        <i data-lucide="file-badge" class="w-4 h-4 text-emerald-600"></i>
+                        জন্মনিবন্ধন সনদ (Birth Certificate)
+                    </label>
+                    <div id="birthDropzone" class="relative flex-grow min-h-[200px] border-2 border-dashed border-slate-300 rounded-2xl bg-slate-50/70 hover:bg-emerald-50/40 hover:border-teal-400 transition-all flex flex-col items-center justify-center p-4 text-center cursor-pointer overflow-hidden group">
+                        <!-- Empty State -->
+                        <div id="birthEmptyState" class="space-y-3">
+                            <div class="w-12 h-12 rounded-full bg-white shadow-sm border border-slate-200 flex items-center justify-center mx-auto text-teal-600 group-hover:scale-105 transition">
+                                <i data-lucide="file-plus-2" class="w-6 h-6"></i>
+                            </div>
+                            <div>
+                                <p class="text-sm font-medium text-slate-700">ছবি এখানে ছেড়ে দিন অথবা ক্লিক করুন</p>
+                                <p class="text-xs text-slate-400 mt-0.5">জন্মনিবন্ধন সনদের স্পষ্ট ছবি</p>
+                            </div>
+                            <div class="flex flex-wrap items-center justify-center gap-2 pt-1">
+                                <button type="button" onclick="triggerInput('birthFileInput')" class="px-3 py-1.5 bg-white border border-slate-300 hover:border-teal-500 text-slate-700 text-xs font-medium rounded-lg shadow-sm transition flex items-center gap-1.5">
+                                    <i data-lucide="folder-open" class="w-3.5 h-3.5"></i> ফাইল বেছে নিন
+                                </button>
+                                <button type="button" onclick="triggerInput('birthCameraInput')" class="px-3 py-1.5 bg-teal-50 border border-teal-200 hover:bg-teal-100 text-teal-700 text-xs font-medium rounded-lg transition flex items-center gap-1.5">
+                                    <i data-lucide="camera" class="w-3.5 h-3.5"></i> ক্যামেরা
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Preview State -->
+                        <div id="birthPreviewState" class="hidden w-full h-full flex flex-col items-center justify-center relative">
+                            <img id="birthPreviewImg" src="" alt="Birth Certificate Preview" class="max-h-44 w-auto rounded-xl object-contain shadow-sm border border-slate-200 bg-white">
+                            <div class="mt-3 flex items-center gap-2">
+                                <button type="button" onclick="triggerInput('birthFileInput')" class="px-3 py-1 bg-white border border-slate-300 hover:border-teal-500 text-slate-700 text-xs font-medium rounded-lg shadow-sm transition flex items-center gap-1">
+                                    <i data-lucide="refresh-cw" class="w-3 h-3"></i> পরিবর্তন
+                                </button>
+                                <button type="button" onclick="removeImage('birth')" class="px-3 py-1 bg-rose-50 border border-rose-200 hover:bg-rose-100 text-rose-700 text-xs font-medium rounded-lg transition flex items-center gap-1">
+                                    <i data-lucide="trash-2" class="w-3 h-3"></i> মুছুন
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Hidden Inputs -->
+                        <input type="file" id="birthFileInput" accept="image/jpeg,image/png,image/webp" class="hidden" onchange="handleFileSelect(event, 'birth')">
+                        <input type="file" id="birthCameraInput" accept="image/*" capture="environment" class="hidden" onchange="handleFileSelect(event, 'birth')">
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Action Button -->
+            <div class="mt-6 flex flex-col sm:flex-row items-center justify-center gap-3">
+                <button id="extractBtn" type="button" onclick="extractInformation()" class="w-full sm:w-auto min-w-[240px] px-6 py-3.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 active:scale-[0.99] text-white font-semibold rounded-xl shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2.5 disabled:opacity-60 disabled:cursor-not-allowed">
+                    <i data-lucide="sparkles" class="w-5 h-5"></i>
+                    <span>তথ্য এক্সট্রাক্ট করুন</span>
+                </button>
+            </div>
+
+            <!-- Loading Indicator -->
+            <div id="loadingState" class="hidden mt-6 p-5 bg-teal-50/80 border border-teal-100 rounded-2xl text-center animate-fade-in">
+                <div class="inline-flex items-center justify-center w-10 h-10 mb-3">
+                    <svg class="animate-spin h-8 w-8 text-teal-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                    </svg>
+                </div>
+                <p class="text-teal-900 font-semibold text-base">ছবি বিশ্লেষণ করে তথ্য বের করা হচ্ছে...</p>
+                <p class="text-teal-700 text-xs mt-1">অনুগ্রহ করে কয়েক সেকেন্ড অপেক্ষা করুন।</p>
+            </div>
+        </section>
+
+        <!-- Extracted Results Section -->
+        <section id="resultsSection" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6 animate-fade-in">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100 mb-5">
+                <div>
+                    <h2 class="text-lg font-semibold text-slate-800 flex items-center gap-2">
+                        <i data-lucide="clipboard-check" class="w-5 h-5 text-emerald-600"></i>
+                        এক্সট্রাক্টকৃত তথ্যসমূহ
+                    </h2>
+                    <p class="text-xs text-slate-500 mt-0.5">প্রয়োজনে কোনো ভুল থাকলে সরাসরি এডিট করে কপি করতে পারবেন।</p>
+                </div>
+                <button id="copyAllBtn" type="button" onclick="copyAllFields()" class="px-4 py-2.5 bg-slate-800 hover:bg-slate-900 text-white text-sm font-medium rounded-xl shadow-sm transition flex items-center justify-center gap-2 shrink-0">
+                    <i data-lucide="copy-check" class="w-4 h-4"></i>
+                    <span>সব তথ্য কপি করুন</span>
+                </button>
+            </div>
+
+            <!-- Fields Grid -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                
+                <!-- 1. Bangla Name -->
+                <div class="space-y-1.5">
+                    <label for="fieldBanglaName" class="block text-sm font-medium text-slate-700">বাংলা নাম</label>
+                    <div class="flex rounded-xl shadow-sm border border-slate-300 focus-within:border-teal-500 focus-within:ring-2 focus-within:ring-teal-500/20 overflow-hidden bg-white transition">
+                        <input type="text" id="fieldBanglaName" placeholder="যেমন: মোঃ রফিকুল ইসলাম" class="flex-grow px-3.5 py-2.5 text-sm text-slate-800 focus:outline-none bg-transparent">
+                        <button type="button" onclick="copyField('fieldBanglaName', this)" class="px-3.5 bg-slate-50 hover:bg-teal-50 text-teal-700 border-l border-slate-200 text-xs font-semibold transition flex items-center gap-1.5 shrink-0">
+                            <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                            <span>কপি</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 2. English Name -->
+                <div class="space-y-1.5">
+                    <label for="fieldEnglishName" class="block text-sm font-medium text-slate-700">ইংরেজি নাম</label>
+                    <div class="flex rounded-xl shadow-sm border border-slate-300 focus-within:border-teal-500 focus-within:ring-2 focus-within:ring-teal-500/20 overflow-hidden bg-white transition">
+                        <input type="text" id="fieldEnglishName" placeholder="e.g. MD. RAFIQUL ISLAM" class="flex-grow px-3.5 py-2.5 text-sm text-slate-800 focus:outline-none bg-transparent">
+                        <button type="button" onclick="copyField('fieldEnglishName', this)" class="px-3.5 bg-slate-50 hover:bg-teal-50 text-teal-700 border-l border-slate-200 text-xs font-semibold transition flex items-center gap-1.5 shrink-0">
+                            <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                            <span>কপি</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 3. Father's Name -->
+                <div class="space-y-1.5">
+                    <label for="fieldFatherName" class="block text-sm font-medium text-slate-700">পিতার নাম</label>
+                    <div class="flex rounded-xl shadow-sm border border-slate-300 focus-within:border-teal-500 focus-within:ring-2 focus-within:ring-teal-500/20 overflow-hidden bg-white transition">
+                        <input type="text" id="fieldFatherName" placeholder="পিতার নাম এখানে আসবে" class="flex-grow px-3.5 py-2.5 text-sm text-slate-800 focus:outline-none bg-transparent">
+                        <button type="button" onclick="copyField('fieldFatherName', this)" class="px-3.5 bg-slate-50 hover:bg-teal-50 text-teal-700 border-l border-slate-200 text-xs font-semibold transition flex items-center gap-1.5 shrink-0">
+                            <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                            <span>কপি</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 4. Mother's Name -->
+                <div class="space-y-1.5">
+                    <label for="fieldMotherName" class="block text-sm font-medium text-slate-700">মাতার নাম</label>
+                    <div class="flex rounded-xl shadow-sm border border-slate-300 focus-within:border-teal-500 focus-within:ring-2 focus-within:ring-teal-500/20 overflow-hidden bg-white transition">
+                        <input type="text" id="fieldMotherName" placeholder="মাতার নাম এখানে আসবে" class="flex-grow px-3.5 py-2.5 text-sm text-slate-800 focus:outline-none bg-transparent">
+                        <button type="button" onclick="copyField('fieldMotherName', this)" class="px-3.5 bg-slate-50 hover:bg-teal-50 text-teal-700 border-l border-slate-200 text-xs font-semibold transition flex items-center gap-1.5 shrink-0">
+                            <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                            <span>কপি</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 5. Date of Birth -->
+                <div class="space-y-1.5">
+                    <label for="fieldDob" class="block text-sm font-medium text-slate-700 flex items-center justify-between">
+                        <span>জন্ম তারিখ</span>
+                        <span class="text-xs font-normal text-teal-700 bg-teal-50 px-2 py-0.5 rounded-md">ফরমেট: DD/MM/YYYY</span>
+                    </label>
+                    <div class="flex rounded-xl shadow-sm border border-slate-300 focus-within:border-teal-500 focus-within:ring-2 focus-within:ring-teal-500/20 overflow-hidden bg-white transition">
+                        <input type="text" id="fieldDob" placeholder="30/11/2026" class="flex-grow px-3.5 py-2.5 text-sm text-slate-800 font-medium tracking-wide focus:outline-none bg-transparent">
+                        <button type="button" onclick="copyField('fieldDob', this)" class="px-3.5 bg-slate-50 hover:bg-teal-50 text-teal-700 border-l border-slate-200 text-xs font-semibold transition flex items-center gap-1.5 shrink-0">
+                            <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                            <span>কপি</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 6. NID Number -->
+                <div class="space-y-1.5">
+                    <label for="fieldNidNumber" class="block text-sm font-medium text-slate-700">এনআইডি নাম্বার</label>
+                    <div class="flex rounded-xl shadow-sm border border-slate-300 focus-within:border-teal-500 focus-within:ring-2 focus-within:ring-teal-500/20 overflow-hidden bg-white transition">
+                        <input type="text" id="fieldNidNumber" placeholder="এনআইডি নাম্বার এখানে আসবে" class="flex-grow px-3.5 py-2.5 text-sm text-slate-800 font-medium tracking-wide focus:outline-none bg-transparent">
+                        <button type="button" onclick="copyField('fieldNidNumber', this)" class="px-3.5 bg-slate-50 hover:bg-teal-50 text-teal-700 border-l border-slate-200 text-xs font-semibold transition flex items-center gap-1.5 shrink-0">
+                            <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                            <span>কপি</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 7. Birth Registration Number (Full width on small/large for 17 digits readability) -->
+                <div class="space-y-1.5 sm:col-span-2">
+                    <label for="fieldBirthRegNumber" class="block text-sm font-medium text-slate-700">জন্ম নিবন্ধন নাম্বার</label>
+                    <div class="flex rounded-xl shadow-sm border border-slate-300 focus-within:border-teal-500 focus-within:ring-2 focus-within:ring-teal-500/20 overflow-hidden bg-white transition">
+                        <input type="text" id="fieldBirthRegNumber" placeholder="১৭ ডিজিটের জন্ম নিবন্ধন নাম্বার এখানে আসবে" class="flex-grow px-3.5 py-2.5 text-sm text-slate-800 font-medium tracking-wide focus:outline-none bg-transparent">
+                        <button type="button" onclick="copyField('fieldBirthRegNumber', this)" class="px-3.5 bg-slate-50 hover:bg-teal-50 text-teal-700 border-l border-slate-200 text-xs font-semibold transition flex items-center gap-1.5 shrink-0">
+                            <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                            <span>কপি</span>
+                        </button>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Clear Form Button -->
+            <div class="mt-5 pt-4 border-t border-slate-100 flex justify-between items-center">
+                <button type="button" onclick="toggleDebugPanel()" class="text-xs font-medium text-slate-400 hover:text-teal-600 transition flex items-center gap-1.5 px-2 py-1 rounded-lg hover:bg-slate-50">
+                    <i data-lucide="terminal" class="w-3.5 h-3.5"></i>
+                    <span>Raw Response / Debug</span>
+                </button>
+                <button type="button" onclick="clearAllFields()" class="text-xs font-medium text-slate-500 hover:text-rose-600 transition flex items-center gap-1.5 px-2 py-1 rounded-lg hover:bg-rose-50">
+                    <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                    সকল ঘর খালি করুন
+                </button>
+            </div>
+
+            <!-- Collapsible Raw Response / Debug Area -->
+            <div id="debugPanel" class="hidden mt-4 p-3 bg-slate-900 text-emerald-300 rounded-xl border border-slate-700 overflow-hidden">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-mono font-semibold text-slate-300">API Raw Response / Debug Log</span>
+                    <button type="button" onclick="copyDebugLog()" class="text-[11px] px-2 py-0.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded border border-slate-600 transition">কপি</button>
+                </div>
+                <pre id="debugOutput" class="text-xs font-mono whitespace-pre-wrap break-all max-h-48 overflow-y-auto text-emerald-300">এখনও কোনো API রেসপন্স আসেনি...</pre>
+            </div>
+        </section>
+
+        <!-- Privacy Assurance Note -->
+        <aside class="bg-emerald-50/70 border border-emerald-200/80 rounded-2xl p-4 flex items-start gap-3 text-emerald-900">
+            <div class="p-1.5 bg-emerald-100 rounded-lg shrink-0 mt-0.5">
+                <i data-lucide="shield-check" class="w-5 h-5 text-emerald-700"></i>
+            </div>
+            <div class="text-xs sm:text-sm leading-relaxed">
+                <strong class="font-semibold">গোপনীয়তার নিশ্চয়তা:</strong>
+                আপনার আপলোড করা এনআইডি বা জন্মনিবন্ধনের ছবিগুলো শুধুমাত্র তাৎক্ষণিকভাবে তথ্য পড়ার (Extract) জন্য সরাসরি প্রসেস করা হয় এবং কোনো সার্ভারে স্থায়ীভাবে সংরক্ষণ করা হয় না।
+            </div>
+        </aside>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="py-5 text-center text-xs text-slate-400 border-t border-slate-200/60 bg-white/50 mt-auto">
+        <p>এনআইডি ও জন্মনিবন্ধন তথ্য এক্সট্রাক্টর • সহজ ও দ্রুত ডাটা এন্ট্রির জন্য তৈরি</p>
+    </footer>
+
+    <!-- Application JavaScript -->
+    <script>
+        // Initialize Lucide icons
+        lucide.createIcons();
+
+        // Load saved API key from browser localStorage (if any)
+        const savedKey = localStorage.getItem('gemini_nid_api_key');
+        if (savedKey) {
+            const keyInput = document.getElementById('userApiKeyInput');
+            if (keyInput) keyInput.value = savedKey;
+        }
+
+        /**
+         * Saves the user's Gemini API key locally in the browser for public hosting use.
+         */
+        function saveApiKey() {
+            const keyInput = document.getElementById('userApiKeyInput');
+            if (!keyInput) return;
+            const key = keyInput.value.trim();
+            if (key) {
+                localStorage.setItem('gemini_nid_api_key', key);
+                showAlert('API Key সফলভাবে আপনার ব্রাউজারে সেভ হয়েছে!', 'success');
+            } else {
+                localStorage.removeItem('gemini_nid_api_key');
+                showAlert('API Key মুছে ফেলা হয়েছে।', 'info');
+            }
+        }
+
+        // Store uploaded images as base64 objects
+        const uploadedImages = {
+            nid: null,   // { mimeType: 'image/jpeg', base64: '...' }
+            birth: null  // { mimeType: 'image/jpeg', base64: '...' }
+        };
+
+        /**
+         * Displays an alert banner at the top of the page.
+         */
+        function showAlert(message, type = 'info') {
+            const alertBox = document.getElementById('alertBox');
+            const alertMessage = document.getElementById('alertMessage');
+            const alertIcon = document.getElementById('alertIcon');
+
+            alertMessage.textContent = message;
+            alertBox.className = 'rounded-xl p-4 border text-sm font-medium flex items-start gap-3 animate-fade-in';
+
+            if (type === 'success') {
+                alertBox.classList.add('bg-emerald-50', 'border-emerald-200', 'text-emerald-800');
+                alertIcon.setAttribute('data-lucide', 'check-circle-2');
+            } else if (type === 'warning') {
+                alertBox.classList.add('bg-amber-50', 'border-amber-200', 'text-amber-800');
+                alertIcon.setAttribute('data-lucide', 'alert-triangle');
+            } else if (type === 'error') {
+                alertBox.classList.add('bg-rose-50', 'border-rose-200', 'text-rose-800');
+                alertIcon.setAttribute('data-lucide', 'alert-circle');
+            } else {
+                alertBox.classList.add('bg-teal-50', 'border-teal-200', 'text-teal-800');
+                alertIcon.setAttribute('data-lucide', 'info');
+            }
+
+            alertBox.classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        /**
+         * Hides the alert banner.
+         */
+        function hideAlert() {
+            const alertBox = document.getElementById('alertBox');
+            alertBox.classList.add('hidden');
+        }
+
+        /**
+         * Triggers a click on a hidden file/camera input element.
+         */
+        function triggerInput(inputId) {
+            const input = document.getElementById(inputId);
+            if (input) {
+                input.click();
+            }
+        }
+
+        /**
+         * Handles file selection from input or camera.
+         */
+        function handleFileSelect(event, type) {
+            const file = event.target.files?.[0];
+            if (file) {
+                processImageFile(file, type);
+            }
+        }
+
+        /**
+         * Reads the image file, converts it to Base64, and updates the preview UI.
+         */
+        function processImageFile(file, type) {
+            if (!file.type.startsWith('image/')) {
+                showAlert('অনুগ্রহ করে একটি সঠিক ছবি (JPG, PNG বা WebP) নির্বাচন করুন।', 'warning');
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const dataUrl = e.target.result;
+                const base64Data = dataUrl.split(',')[1];
+
+                uploadedImages[type] = {
+                    mimeType: file.type,
+                    base64: base64Data
+                };
+
+                document.getElementById(`${type}EmptyState`).classList.add('hidden');
+                const previewState = document.getElementById(`${type}PreviewState`);
+                const previewImg = document.getElementById(`${type}PreviewImg`);
+
+                previewImg.src = dataUrl;
+                previewState.classList.remove('hidden');
+                hideAlert();
+            };
+            reader.onerror = function() {
+                showAlert('ছবিটি পড়তে সমস্যা হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।', 'error');
+            };
+            reader.readAsDataURL(file);
+        }
+
+        /**
+         * Removes an uploaded image and resets the dropzone to its empty state.
+         */
+        function removeImage(type) {
+            uploadedImages[type] = null;
+            document.getElementById(`${type}PreviewImg`).src = '';
+            document.getElementById(`${type}PreviewState`).classList.add('hidden');
+            document.getElementById(`${type}EmptyState`).classList.remove('hidden');
+
+            // Reset file inputs so the same file can be re-selected if needed
+            const fileInput = document.getElementById(`${type}FileInput`);
+            const cameraInput = document.getElementById(`${type}CameraInput`);
+            if (fileInput) fileInput.value = '';
+            if (cameraInput) cameraInput.value = '';
+        }
+
+        /**
+         * Sets up Drag & Drop and click-to-upload handlers on both dropzones.
+         */
+        function setupDropzone(dropzoneId, type) {
+            const dropzone = document.getElementById(dropzoneId);
+            if (!dropzone) return;
+
+            ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+                dropzone.addEventListener(eventName, (e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                }, false);
+            });
+
+            ['dragenter', 'dragover'].forEach(eventName => {
+                dropzone.addEventListener(eventName, () => {
+                    dropzone.classList.add('drag-active');
+                }, false);
+            });
+
+            ['dragleave', 'drop'].forEach(eventName => {
+                dropzone.addEventListener(eventName, () => {
+                    dropzone.classList.remove('drag-active');
+                }, false);
+            });
+
+            dropzone.addEventListener('drop', (e) => {
+                const file = e.dataTransfer?.files?.[0];
+                if (file) {
+                    processImageFile(file, type);
+                }
+            }, false);
+
+            // Allow clicking anywhere in the empty dropzone area to open file picker
+            dropzone.addEventListener('click', (e) => {
+                if (e.target.closest('button') || uploadedImages[type]) return;
+                triggerInput(`${type}FileInput`);
+            });
+        }
+
+        // Initialize dropzones immediately
+        setupDropzone('nidDropzone', 'nid');
+        setupDropzone('birthDropzone', 'birth');
+
+        /**
+         * Converts Bengali digits (০-৯) to English digits (0-9).
+         */
+        function toEnglishDigits(str) {
+            if (!str) return '';
+            const bnToEn = { '০':'0', '১':'1', '২':'2', '৩':'3', '৪':'4', '৫':'5', '৬':'6', '৭':'7', '৮':'8', '৯':'9' };
+            return String(str).replace(/[০-৯]/g, d => bnToEn[d] || d);
+        }
+
+        /**
+         * Safely strips markdown code fences and extracts the JSON object from raw LLM text.
+         */
+        function safeParseJSON(rawText) {
+            if (!rawText || typeof rawText !== 'string') {
+                throw new Error('খালি রেসপন্স পাওয়া গেছে।');
+            }
+            // Strip markdown code blocks like ```json ... ``` or ``` ... ```
+            let cleaned = rawText.replace(/```(?:json)?/gi, '').replace(/```/g, '').trim();
+
+            // Find the first '{' and last '}'
+            const firstBrace = cleaned.indexOf('{');
+            const lastBrace = cleaned.lastIndexOf('}');
+            if (firstBrace === -1 || lastBrace === -1 || lastBrace < firstBrace) {
+                throw new Error('রেসপন্সে সঠিক JSON অবজেক্ট পাওয়া যায়নি।');
+            }
+
+            cleaned = cleaned.substring(firstBrace, lastBrace + 1);
+            return JSON.parse(cleaned);
+        }
+
+        /**
+         * Briefly flashes a green highlight border on an input field to confirm update.
+         */
+        function highlightField(inputEl) {
+            if (!inputEl) return;
+            const wrapper = inputEl.closest('.flex');
+            if (!wrapper) return;
+            wrapper.classList.add('ring-2', 'ring-emerald-500', 'border-emerald-500', 'bg-emerald-50/40');
+            setTimeout(() => {
+                wrapper.classList.remove('ring-2', 'ring-emerald-500', 'border-emerald-500', 'bg-emerald-50/40');
+            }, 1800);
+        }
+
+        /**
+         * Toggles the collapsible Debug / Raw Response panel.
+         */
+        function toggleDebugPanel() {
+            const panel = document.getElementById('debugPanel');
+            panel.classList.toggle('hidden');
+        }
+
+        /**
+         * Copies debug log content to clipboard.
+         */
+        function copyDebugLog() {
+            const text = document.getElementById('debugOutput').textContent;
+            if (copyToClipboard(text)) {
+                showAlert('ডিবাগ লগ কপি করা হয়েছে।', 'success');
+            }
+        }
+
+        /**
+         * Exponential backoff helper for Gemini API calls.
+         */
+        async function fetchWithRetry(url, options, maxRetries = 3) {
+            let delay = 1000;
+            for (let i = 0; i < maxRetries; i++) {
+                try {
+                    const response = await fetch(url, options);
+                    const responseText = await response.text();
+                    if (!response.ok) {
+                        throw new Error(`HTTP ${response.status}: ${responseText}`);
+                    }
+                    return JSON.parse(responseText);
+                } catch (err) {
+                    if (i === maxRetries - 1) throw err;
+                    await new Promise(resolve => setTimeout(resolve, delay));
+                    delay *= 2;
+                }
+            }
+        }
+
+        /**
+         * Calls the Gemini API (gemini-2.5-flash) to extract structured information
+         * and GUARANTEES population into the DOM input fields.
+         */
+        async function extractInformation() {
+            if (!uploadedImages.nid && !uploadedImages.birth) {
+                showAlert('অনুগ্রহ করে প্রথমে এনআইডি কার্ড অথবা জন্মনিবন্ধন সনদের অন্তত একটি ছবি আপলোড করুন।', 'warning');
+                return;
+            }
+
+            hideAlert();
+            const extractBtn = document.getElementById('extractBtn');
+            const loadingState = document.getElementById('loadingState');
+            const debugOutput = document.getElementById('debugOutput');
+
+            extractBtn.disabled = true;
+            loadingState.classList.remove('hidden');
+            debugOutput.textContent = 'API কল করা হচ্ছে (ছবি বিশ্লেষণ করা হচ্ছে...)';
+
+            try {
+                // Uses user-saved API key on public sites, or stays empty for built-in Preview
+                const apiKey = (document.getElementById('userApiKeyInput')?.value || localStorage.getItem('gemini_nid_api_key') || "").trim();
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
+
+                const promptText = `You are an expert OCR and document extraction specialist for Bangladesh National ID (NID) cards and Birth Registration Certificates (জন্মনিবন্ধন সনদ).
+Carefully inspect EVERY character, Bengali conjunct (যুক্তাক্ষর), English letter, and digit in the provided image(s).
+
+Return ONLY a strict JSON object with these EXACT keys (no extra text, no explanation, no markdown):
+{
+  "name_bn": "",
+  "name_en": "",
+  "father_name": "",
+  "mother_name": "",
+  "dob": "DD/MM/YYYY",
+  "nid_number": "",
+  "birth_reg_number": ""
+}
+
+CRITICAL ACCURACY RULES:
+1. "name_bn": Exact Bengali name located directly to the right of the label "নামঃ" or "নাম:". Read every single letter and vowel sign (কার-চিহ্ন যেমন: া, ি, ী, ে, ো, য়, ন, ল) carefully (e.g., "রেদেওয়ান আহমেদ রাফিন").
+   - IMPORTANT: IGNORE all names inside stamps, seals, or signatures at the bottom (Chairman, Secretary, Verifier, প্রস্তুতকারীর স্বাক্ষর, যাচাইকারী, নিবন্ধক).
+   - Do NOT confuse the applicant's name with father's name, mother's name, or address.
+2. "name_en": Exact English name (Name) in UPPERCASE if printed on the card/certificate. If the document is ONLY in Bengali and has NO English name printed, AUTOMATICALLY transliterate "name_bn" into standard Bangladeshi English spelling in UPPERCASE (e.g., "রেদেওয়ান আহমেদ রাফিন" -> "REDEWAN AHMED RAFIN").
+3. "father_name": Exact Father's name located directly to the right of "পিতার নাম:" or "পিতা:". Preserve prefixes like মো:, মোঃ, মোছা: exactly as printed.
+4. "mother_name": Exact Mother's name located directly to the right of "মাতার নাম:" or "মাতা:".
+5. "dob": Date of Birth (জন্ম তারিখ) STRICTLY formatted as DD/MM/YYYY (e.g., 15/09/2018) using ONLY English digits (0-9). Note: On birth certificates, also cross-check the date written in words ("কথায়:") to verify the digits!
+6. "nid_number": ONLY the applicant's NID / ID NO number. On a Birth Registration Certificate, do NOT put the father's or mother's NID number here—leave it "" if only the birth certificate is uploaded.
+7. "birth_reg_number": ONLY the applicant's 17-digit Birth Registration Number located in the boxes next to "জন্ম নিবন্ধন নম্বর:". Use English digits only without spaces. Do NOT put the father's or mother's birth registration number here.
+8. If a field is NOT visible or blurry/unreadable, return an empty string "". NEVER guess or hallucinate.`;
+
+                const parts = [{ text: promptText }];
+
+                if (uploadedImages.nid) {
+                    parts.push({
+                        inlineData: {
+                            mimeType: uploadedImages.nid.mimeType || 'image/jpeg',
+                            data: uploadedImages.nid.base64
+                        }
+                    });
+                }
+
+                if (uploadedImages.birth) {
+                    parts.push({
+                        inlineData: {
+                            mimeType: uploadedImages.birth.mimeType || 'image/jpeg',
+                            data: uploadedImages.birth.base64
+                        }
+                    });
+                }
+
+                const payload = {
+                    contents: [{ role: "user", parts: parts }],
+                    generationConfig: {
+                        responseMimeType: "application/json",
+                        temperature: 0.0,
+                        topP: 0.1
+                    }
+                };
+
+                const result = await fetchWithRetry(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                // Extract raw text from candidate response
+                const rawText = result?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+                console.log('Gemini Raw Response:', rawText);
+                debugOutput.textContent = rawText || JSON.stringify(result, null, 2);
+
+                if (!rawText) {
+                    throw new Error('মডেল থেকে কোনো টেক্সট পাওয়া যায়নি।');
+                }
+
+                // Safely parse JSON (strips markdown fences and locates { ... })
+                const data = safeParseJSON(rawText);
+
+                // Clean and strictly format digits & dates
+                const rawDob = toEnglishDigits(data.dob || '').trim();
+                const cleanDob = normalizeDate(rawDob);
+                const cleanNid = toEnglishDigits(data.nid_number || '').replace(/\D/g, '');
+                const cleanBirthReg = toEnglishDigits(data.birth_reg_number || '').replace(/\D/g, '');
+                // Explicitly map each key to its corresponding DOM input element
+                const fieldMappings = [
+                    { id: 'fieldBanglaName', value: data.name_bn || '' },
+                    { id: 'fieldEnglishName', value: data.name_en || '' },
+                    { id: 'fieldFatherName', value: data.father_name || '' },
+                    { id: 'fieldMotherName', value: data.mother_name || '' },
+                    { id: 'fieldDob', value: cleanDob },
+                    { id: 'fieldNidNumber', value: cleanNid },
+                    { id: 'fieldBirthRegNumber', value: cleanBirthReg }
+                ];
+
+                let populatedCount = 0;
+                fieldMappings.forEach(item => {
+                    const el = document.getElementById(item.id);
+                    if (el) {
+                        el.value = item.value;
+                        if (item.value) {
+                            populatedCount++;
+                            highlightField(el);
+                        }
+                    }
+                });
+
+                if (populatedCount > 0) {
+                    showAlert(`সফলভাবে ${populatedCount}টি তথ্য এক্সট্রাক্ট করে নিচের ঘরে বসানো হয়েছে!`, 'success');
+                } else {
+                    showAlert('ছবি থেকে স্পষ্ট কোনো তথ্য পাওয়া যায়নি। অনুগ্রহ করে আরও পরিষ্কার ছবি দিন অথবা নিচে Raw Response দেখুন।', 'warning');
+                }
+
+                // Smooth scroll to results on mobile
+                document.getElementById('resultsSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+            } catch (error) {
+                console.error('Extraction error:', error);
+                debugOutput.textContent = `ERROR: ${error.message}`;
+                showAlert('দুঃখিত, ছবি থেকে তথ্য পড়তে সমস্যা হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন অথবা Raw Response / Debug অপশনটি দেখুন।', 'error');
+            } finally {
+                extractBtn.disabled = false;
+                loadingState.classList.add('hidden');
+            }
+        }
+
+        /**
+         * Normalizes extracted dates into strict DD/MM/YYYY format (e.g., 30/11/2026).
+         */
+        function normalizeDate(dateStr) {
+            if (!dateStr) return '';
+            const cleaned = dateStr.trim().replace(/[-.]/g, '/');
+            // Already DD/MM/YYYY or D/M/YYYY
+            const dmyMatch = cleaned.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+            if (dmyMatch) {
+                const day = dmyMatch[1].padStart(2, '0');
+                const month = dmyMatch[2].padStart(2, '0');
+                const year = dmyMatch[3];
+                return `${day}/${month}/${year}`;
+            }
+            // YYYY/MM/DD
+            const ymdMatch = cleaned.match(/^(\d{4})\/(\d{1,2})\/(\d{1,2})$/);
+            if (ymdMatch) {
+                const year = ymdMatch[1];
+                const month = ymdMatch[2].padStart(2, '0');
+                const day = ymdMatch[3].padStart(2, '0');
+                return `${day}/${month}/${year}`;
+            }
+            return cleaned;
+        }
+
+        /**
+         * Helper function to copy text to clipboard safely inside iFrames.
+         */
+        function copyToClipboard(text) {
+            const textArea = document.createElement('textarea');
+            textArea.value = text;
+            textArea.style.position = 'fixed';
+            textArea.style.left = '-9999px';
+            textArea.style.top = '-9999px';
+            document.body.appendChild(textArea);
+            textArea.focus();
+            textArea.select();
+            let success = false;
+            try {
+                success = document.execCommand('copy');
+            } catch (err) {
+                console.error('Copy failed:', err);
+            }
+            document.body.removeChild(textArea);
+            return success;
+        }
+
+        /**
+         * Copies the value of a single input field and gives visual feedback on the button.
+         */
+        function copyField(inputId, btnElement) {
+            const input = document.getElementById(inputId);
+            if (!input) return;
+            const value = input.value.trim();
+            if (!value) {
+                showAlert('কপি করার মতো কোনো তথ্য এই ঘরে নেই।', 'warning');
+                return;
+            }
+
+            if (copyToClipboard(value)) {
+                const originalHtml = btnElement.innerHTML;
+                btnElement.innerHTML = `<i data-lucide="check" class="w-3.5 h-3.5"></i><span>কপি হয়েছে!</span>`;
+                btnElement.classList.remove('bg-slate-50', 'text-teal-700');
+                btnElement.classList.add('bg-emerald-600', 'text-white');
+                lucide.createIcons();
+
+                setTimeout(() => {
+                    btnElement.innerHTML = originalHtml;
+                    btnElement.classList.remove('bg-emerald-600', 'text-white');
+                    btnElement.classList.add('bg-slate-50', 'text-teal-700');
+                    lucide.createIcons();
+                }, 1800);
+            }
+        }
+
+        /**
+         * Copies all non-empty fields neatly formatted as Bengali text.
+         */
+        function copyAllFields() {
+            const fields = [
+                { label: 'বাংলা নাম', id: 'fieldBanglaName' },
+                { label: 'ইংরেজি নাম', id: 'fieldEnglishName' },
+                { label: 'পিতার নাম', id: 'fieldFatherName' },
+                { label: 'মাতার নাম', id: 'fieldMotherName' },
+                { label: 'জন্ম তারিখ', id: 'fieldDob' },
+                { label: 'এনআইডি নাম্বার', id: 'fieldNidNumber' },
+                { label: 'জন্ম নিবন্ধন নাম্বার', id: 'fieldBirthRegNumber' }
+            ];
+
+            const lines = [];
+            fields.forEach(f => {
+                const val = document.getElementById(f.id).value.trim();
+                if (val) {
+                    lines.push(`${f.label}: ${val}`);
+                }
+            });
+
+            if (lines.length === 0) {
+                showAlert('কপি করার মতো কোনো তথ্য পাওয়া যায়নি।', 'warning');
+                return;
+            }
+
+            const fullText = lines.join('\n');
+            if (copyToClipboard(fullText)) {
+                const btn = document.getElementById('copyAllBtn');
+                const originalHtml = btn.innerHTML;
+                btn.innerHTML = `<i data-lucide="check-circle-2" class="w-4 h-4"></i><span>সব তথ্য কপি হয়েছে!</span>`;
+                btn.classList.remove('bg-slate-800', 'hover:bg-slate-900');
+                btn.classList.add('bg-emerald-600', 'hover:bg-emerald-700');
+                lucide.createIcons();
+
+                setTimeout(() => {
+                    btn.innerHTML = originalHtml;
+                    btn.classList.remove('bg-emerald-600', 'hover:bg-emerald-700');
+                    btn.classList.add('bg-slate-800', 'hover:bg-slate-900');
+                    lucide.createIcons();
+                }, 2200);
+            }
+        }
+
+        /**
+         * Clears all extracted text fields.
+         */
+        function clearAllFields() {
+            const ids = [
+                'fieldBanglaName',
+                'fieldEnglishName',
+                'fieldFatherName',
+                'fieldMotherName',
+                'fieldDob',
+                'fieldNidNumber',
+                'fieldBirthRegNumber'
+            ];
+            ids.forEach(id => document.getElementById(id).value = '');
+            hideAlert();
+        }
+    </script>
+</body>
+</html>
+```
